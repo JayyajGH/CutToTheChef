@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -34,9 +35,12 @@ export default function HomeScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title" style={styles.title}>
-          Cut to the Chef
-        </ThemedText>
+        <Image
+          source={require('../../assets/images/logo.png')}
+          style={styles.logo}
+          contentFit="contain"
+          accessibilityLabel="Cut to the Chef"
+        />
         <ThemedText themeColor="textSecondary" style={styles.subtitle}>
           Paste a recipe link and skip straight to the ingredients and steps.
         </ThemedText>
@@ -60,8 +64,10 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     width: '100%',
   },
-  title: {
-    textAlign: 'center',
+  logo: {
+    width: '100%',
+    height: 120,
+    alignSelf: 'center',
   },
   subtitle: {
     textAlign: 'center',

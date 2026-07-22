@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "cuttothechef",
-    "slug": "cuttothechef",
+    "slug": "cut-to-the-chef",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -17,7 +17,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "cut.to.the.chef"
     },
     "web": {
       "output": "static",
@@ -37,6 +38,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "9e3b0cab-b253-4da7-9af1-117fa4b62ed6"
+      }
+    },
+    "owner": "jayyajs-team"
   }
 }
