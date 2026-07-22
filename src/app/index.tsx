@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { UrlInput } from '@/components/url-input';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useAuth } from '@/hooks/use-auth';
 
 function isHttpUrl(value: string): boolean {
   try {
@@ -20,6 +21,7 @@ function isHttpUrl(value: string): boolean {
 export default function HomeScreen() {
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const { user, signOut } = useAuth();
 
   const handleSubmit = () => {
     const trimmed = url.trim();
@@ -34,6 +36,22 @@ export default function HomeScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
+        <ThemedView style={styles.accountRow}>
+          {user ? (
+            <>
+              <ThemedText themeColor="textSecondary" type="small">
+                {user.email}
+              </ThemedText>
+              <TouchableOpacity onPress={() => signOut()}>
+                <ThemedText type="linkPrimary">Sign out</ThemedText>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <TouchableOpacity onPress={() => router.push('/login')}>
+              <ThemedText type="linkPrimary">Sign in</ThemedText>
+            </TouchableOpacity>
+          )}
+        </ThemedView>
         <ThemedText type="title" style={styles.title}>
           Cut to the Chef
         </ThemedText>
@@ -59,6 +77,14 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     maxWidth: MaxContentWidth,
     width: '100%',
+  },
+  accountRow: {
+    position: 'absolute',
+    top: Spacing.three,
+    right: Spacing.four,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
   title: {
     textAlign: 'center',
