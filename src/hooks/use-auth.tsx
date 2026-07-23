@@ -1,15 +1,27 @@
 import type { Session, User } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
+// Supabase's default (implicit) flow returns tokens as a URL fragment, e.g.
+// cuttothechef://login#access_token=...&refresh_token=...
+const redirectTo = Linking.createURL('login');
+
+function extractUrlParams(url: string): URLSearchParams {
+  const fragmentIndex = url.indexOf('#');
+  const queryIndex = url.indexOf('?');
+  const paramsIndex = fragmentIndex !== -1 ? fragmentIndex : queryIndex;
+  return new URLSearchParams(paramsIndex === -1 ? '' : url.slice(paramsIndex + 1));
+}
+
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
   loading: boolean;
-  sendOtp: (email: string) => Promise<{ error: string | null }>;
-  verifyOtp: (email: string, token: string) => Promise<{ error: string | null }>;
+  sendMagicLink: (email: string) => Promise<{ error: string | null }>;
+  completeSessionFromUrl: (url: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -51,12 +63,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user: session?.user ?? null,
       loading,
-      async sendOtp(email: string) {
-        const { error } = await supabase.auth.signInWithOtp({ email });
+      async sendMagicLink(email: string) {
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: redirectTo },
+        });
         return { error: error?.message ?? null };
       },
-      async verifyOtp(email: string, token: string) {
-        const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+      async completeSessionFromUrl(url: string) {
+        const params = extractUrlParams(url);
+        const errorDescription = params.get('error_description') ?? params.get('error');
+        if (errorDescription) {
+          return { error: errorDescription };
+        }
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+        if (!accessToken || !refreshToken) {
+          return { error: null };
+        }
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
         return { error: error?.message ?? null };
       },
       async signOut() {

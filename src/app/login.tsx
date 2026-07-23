@@ -1,6 +1,7 @@
+import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -15,15 +16,41 @@ function isValidEmail(value: string): boolean {
 
 export default function LoginScreen() {
   const theme = useTheme();
-  const { sendOtp, verifyOtp } = useAuth();
+  const { sendMagicLink, completeSessionFromUrl } = useAuth();
 
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<'email' | 'sent'>('email');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [completing, setCompleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handledUrl = useRef<string | null>(null);
 
-  const handleSendCode = async () => {
+  const incomingUrl = Linking.useLinkingURL();
+
+  useEffect(() => {
+    if (!incomingUrl || incomingUrl === handledUrl.current) {
+      return;
+    }
+    if (!incomingUrl.includes('access_token') && !incomingUrl.includes('error')) {
+      return;
+    }
+    handledUrl.current = incomingUrl;
+    setCompleting(true);
+    completeSessionFromUrl(incomingUrl).then(({ error: completeError }) => {
+      setCompleting(false);
+      if (completeError) {
+        setError(completeError);
+        return;
+      }
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
+    });
+  }, [incomingUrl, completeSessionFromUrl]);
+
+  const handleSendLink = async () => {
     const trimmed = email.trim();
     if (!isValidEmail(trimmed)) {
       setError('Enter a valid email address.');
@@ -31,39 +58,17 @@ export default function LoginScreen() {
     }
     setError(null);
     setLoading(true);
-    const { error: sendError } = await sendOtp(trimmed);
+    const { error: sendError } = await sendMagicLink(trimmed);
     setLoading(false);
     if (sendError) {
       setError(sendError);
       return;
     }
-    setStep('code');
-  };
-
-  const handleVerifyCode = async () => {
-    const trimmed = code.trim();
-    if (trimmed.length === 0) {
-      setError('Enter the code from your email.');
-      return;
-    }
-    setError(null);
-    setLoading(true);
-    const { error: verifyError } = await verifyOtp(email.trim(), trimmed);
-    setLoading(false);
-    if (verifyError) {
-      setError(verifyError);
-      return;
-    }
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/');
-    }
+    setStep('sent');
   };
 
   const handleUseDifferentEmail = () => {
     setStep('email');
-    setCode('');
     setError(null);
   };
 
@@ -82,12 +87,12 @@ export default function LoginScreen() {
           {step === 'email' && (
             <>
               <ThemedText themeColor="textSecondary" style={styles.subtitle}>
-                Enter your email and we&apos;ll send you a one-time sign-in code.
+                Enter your email and we&apos;ll send you a magic link to sign in.
               </ThemedText>
               <TextInput
                 value={email}
                 onChangeText={setEmail}
-                onSubmitEditing={handleSendCode}
+                onSubmitEditing={handleSendLink}
                 placeholder="you@example.com"
                 placeholderTextColor={theme.textSecondary}
                 keyboardType="email-address"
@@ -99,42 +104,25 @@ export default function LoginScreen() {
                 style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
               />
               <TouchableOpacity
-                onPress={handleSendCode}
+                onPress={handleSendLink}
                 disabled={loading}
                 style={[styles.button, loading && styles.buttonDisabled]}>
                 <ThemedText type="smallBold" style={styles.buttonText}>
-                  {loading ? 'Sending…' : 'Send code'}
+                  {loading ? 'Sending…' : 'Send magic link'}
                 </ThemedText>
               </TouchableOpacity>
             </>
           )}
 
-          {step === 'code' && (
+          {step === 'sent' && (
             <>
               <ThemedText themeColor="textSecondary" style={styles.subtitle}>
-                Enter the 6-digit code we sent to {email.trim()}.
+                {completing
+                  ? 'Signing you in…'
+                  : `We sent a sign-in link to ${email.trim()}. Open it on this device to finish signing in.`}
               </ThemedText>
-              <TextInput
-                value={code}
-                onChangeText={setCode}
-                onSubmitEditing={handleVerifyCode}
-                placeholder="123456"
-                placeholderTextColor={theme.textSecondary}
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                returnKeyType="go"
-                editable={!loading}
-                style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-              />
-              <TouchableOpacity
-                onPress={handleVerifyCode}
-                disabled={loading}
-                style={[styles.button, loading && styles.buttonDisabled]}>
-                <ThemedText type="smallBold" style={styles.buttonText}>
-                  {loading ? 'Verifying…' : 'Verify code'}
-                </ThemedText>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleUseDifferentEmail} disabled={loading}>
+              {completing && <ActivityIndicator color={theme.text} />}
+              <TouchableOpacity onPress={handleUseDifferentEmail} disabled={loading || completing}>
                 <ThemedText type="linkPrimary">Use a different email</ThemedText>
               </TouchableOpacity>
             </>
