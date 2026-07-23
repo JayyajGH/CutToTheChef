@@ -4,6 +4,11 @@
 
 expo-env.d.ts
 # @end expo-cli
+
+# Expo
+.expo/
+
+
 node_modules
 
 # Environment variables
