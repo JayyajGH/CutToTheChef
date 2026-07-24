@@ -27,18 +27,7 @@ export default function HomeScreen() {
   const { user, signOut } = useAuth();
 
   async function saveSearch(url: string) {
-    const {
-      data: { user },
-      error: userError
-    } = await supabase.auth.getUser()
-
-    console.log("Auth user:", user?.id);
-    console.log("Saving:", {
-      user_id: user?.id,
-      url: url
-    });
-
-    if (userError || !user) {
+    if (!user) {
       console.log("No logged in user")
       return
     }
