@@ -9,6 +9,9 @@ import { UrlInput } from '@/components/url-input';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 
+
+import { supabase } from '@/lib/supabase';
+
 function isHttpUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
@@ -23,6 +26,40 @@ export default function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const { user, signOut } = useAuth();
 
+  async function saveSearch(url: string) {
+    const {
+      data: { user },
+      error: userError
+    } = await supabase.auth.getUser()
+
+    console.log("Auth user:", user?.id);
+    console.log("Saving:", {
+      user_id: user?.id,
+      url: url
+    });
+
+    if (userError || !user) {
+      console.log("No logged in user")
+      return
+    }
+
+     const { data, error } = await supabase
+      .from('search_history')
+      .upsert({
+        user_id: user.id,
+        url: url,
+      }, {
+        onConflict: 'user_id,url'
+      })
+
+    if (error) {
+     console.error("Failed to save search:", error.message)
+     return
+    }
+
+    console.log("Saved:", data)
+  }
+
   const handleSubmit = () => {
     const trimmed = url.trim();
     if (!isHttpUrl(trimmed)) {
@@ -30,6 +67,9 @@ export default function HomeScreen() {
       return;
     }
     setError(null);
+
+    saveSearch(trimmed);
+  
     router.push({ pathname: '/recipe', params: { url: trimmed } });
   };
 
