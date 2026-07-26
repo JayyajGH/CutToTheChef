@@ -1,14 +1,15 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SearchHistoryList } from '@/components/search-history-list';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { UrlInput } from '@/components/url-input';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-import { useTheme } from '@/hooks/use-theme';
+import { useSearchHistory } from '@/hooks/use-search-history';
 import { supabase } from '@/lib/supabase';
 
 function isHttpUrl(value: string): boolean {
@@ -24,32 +25,43 @@ export default function HomeScreen() {
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
   const { user, signOut } = useAuth();
-  const theme = useTheme();
+  const { history, loading: historyLoading, error: historyError, refetch: refetchHistory } = useSearchHistory(user?.id);
 
-  async function saveSearch(url: string) {
+  useFocusEffect(
+    useCallback(() => {
+      if (user?.id) {
+        refetchHistory();
+      }
+    }, [user?.id, refetchHistory])
+  );
+
+  async function saveSearch(searchUrl: string) {
     if (!user) {
-      console.log("No logged in user")
-      return
+      console.log('No logged in user');
+      return;
     }
 
-    const { data, error } = await supabase
+    const { data, error: saveError } = await supabase
       .from('search_history')
-      .upsert({
-        user_id: user.id,
-        url: url,
-      }, {
-        onConflict: 'user_id,url'
-      })
+      .upsert(
+        {
+          user_id: user.id,
+          url: searchUrl,
+        },
+        {
+          onConflict: 'user_id,url',
+        }
+      );
 
-    if (error) {
-      console.error("Failed to save search:", error.message)
-      return
+    if (saveError) {
+      console.error('Failed to save search:', saveError.message);
+      return;
     }
 
-    console.log("Saved:", data)
+    console.log('Saved search:', data);
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const trimmed = url.trim();
     if (!isHttpUrl(trimmed)) {
       setError('Enter a valid recipe URL, starting with http:// or https://.');
@@ -57,8 +69,9 @@ export default function HomeScreen() {
     }
     setError(null);
 
-    saveSearch(trimmed);
-  
+    await saveSearch(trimmed);
+    refetchHistory();
+
     router.push({ pathname: '/recipe', params: { url: trimmed } });
   };
 
@@ -90,15 +103,11 @@ export default function HomeScreen() {
               <ThemedText type="smallBold" themeColor="textSecondary" style={styles.historyTitle}>
                 Previously Searched Recipes
               </ThemedText>
-              <ThemedView
-                style={[
-                  styles.historyPlaceholderCard,
-                  { backgroundColor: theme.backgroundElement },
-                ]}>
-                <ThemedText themeColor="textSecondary" style={styles.historyPlaceholderText}>
-                  Your previously searched recipes will appear here.
-                </ThemedText>
-              </ThemedView>
+              <SearchHistoryList
+                items={history}
+                loading={historyLoading}
+                error={historyError}
+              />
             </ThemedView>
           </ScrollView>
         </SafeAreaView>
@@ -178,18 +187,6 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: 16,
   },
-  historyPlaceholderCard: {
-    borderRadius: Spacing.two,
-    padding: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(150, 150, 150, 0.25)',
-    borderStyle: 'dashed',
-    minHeight: 120,
-  },
-  historyPlaceholderText: {
-    textAlign: 'center',
-  },
 });
+
 
