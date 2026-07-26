@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import { StyleSheet, TextInput, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -16,16 +16,25 @@ function isValidEmail(value: string): boolean {
 
 export default function LoginScreen() {
   const theme = useTheme();
-  const { sendMagicLink, completeSessionFromUrl } = useAuth();
+  const { user, sendMagicLink, completeSessionFromUrl } = useAuth();
 
   const [step, setStep] = useState<'email' | 'sent'>('email');
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
-  const [completing, setCompleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handledUrl = useRef<string | null>(null);
 
   const incomingUrl = Linking.useLinkingURL();
+
+  useEffect(() => {
+    if (user) {
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!incomingUrl || incomingUrl === handledUrl.current) {
@@ -35,17 +44,10 @@ export default function LoginScreen() {
       return;
     }
     handledUrl.current = incomingUrl;
-    setCompleting(true);
+
     completeSessionFromUrl(incomingUrl).then(({ error: completeError }) => {
-      setCompleting(false);
       if (completeError) {
         setError(completeError);
-        return;
-      }
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace('/');
       }
     });
   }, [incomingUrl, completeSessionFromUrl]);
@@ -117,12 +119,9 @@ export default function LoginScreen() {
           {step === 'sent' && (
             <>
               <ThemedText themeColor="textSecondary" style={styles.subtitle}>
-                {completing
-                  ? 'Signing you in…'
-                  : `We sent a sign-in link to ${email.trim()}. Open it on this device to finish signing in.`}
+                {`We sent a sign-in link to ${email.trim()}. Open it on this device to finish signing in.`}
               </ThemedText>
-              {completing && <ActivityIndicator color={theme.text} />}
-              <TouchableOpacity onPress={handleUseDifferentEmail} disabled={loading || completing}>
+              <TouchableOpacity onPress={handleUseDifferentEmail} disabled={loading}>
                 <ThemedText type="linkPrimary">Use a different email</ThemedText>
               </TouchableOpacity>
             </>
